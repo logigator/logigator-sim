@@ -20,7 +20,7 @@ build-wasm:
 
 # Install the Node addon's npm deps (@napi-rs/cli); run once before build-node / test-node.
 setup-node:
-    cd crates/sim-node && npm install
+    cd crates/sim-node && npm ci
 
 # Debug Node addon → crates/sim-node/{index.js,index.d.ts,*.node}; enough for the test suite.
 build-node:

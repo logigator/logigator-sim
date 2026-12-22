@@ -1,6 +1,6 @@
-# Track `stable` so the workspace builds on any recent stable; CI runs a dedicated MSRV job
-# (1.88, the floor of the dependency tree). `wasm32-unknown-unknown` backs the single-threaded
+# Keep in step with the workflows' `toolchain:` inputs and env-setup.sh. CI runs a dedicated MSRV
+# job (1.88, the floor of the dependency tree). `wasm32-unknown-unknown` backs the single-threaded
 # WASM build.
 [toolchain]
-channel = "stable"
+channel = "1.100.1"
 targets = ["wasm32-unknown-unknown"]

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+RUST_VERSION="1.100.1"
 JUST_VERSION="1.58.0"
 WASM_PACK_VERSION="0.15.0"
 
@@ -29,9 +30,9 @@ if [ ! -x "$CARGO_HOME/bin/rustup" ]; then
 fi
 export PATH="$CARGO_HOME/bin:$PATH"
 
-log "Installing Rust stable (+ rustfmt, clippy, rust-analyzer)"
-rustup toolchain install stable --profile minimal --component rustfmt,clippy,rust-analyzer,rust-src
-rustup default stable
+log "Installing Rust $RUST_VERSION (+ rustfmt, clippy, rust-analyzer)"
+rustup toolchain install "$RUST_VERSION" --profile minimal --component rustfmt,clippy,rust-analyzer,rust-src
+rustup default "$RUST_VERSION"
 
 # Expose the rustup proxies on the default PATH so non-login shells find them too.
 for tool in "$CARGO_HOME"/bin/*; do

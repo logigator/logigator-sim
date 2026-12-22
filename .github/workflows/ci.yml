@@ -21,18 +21,18 @@ env:
 jobs:
   test:
     name: test (stable, ubuntu)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install stable toolchain
-        uses: dtolnay/rust-toolchain@master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
-          toolchain: stable
+          toolchain: "1.100.1"
           components: rustfmt, clippy
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       # The npm package and the cargo workspace release in lockstep (`just bump <version>`);
       # catch drift here instead of at publish time.
@@ -49,40 +49,41 @@ jobs:
         run: cargo fmt --all --check
 
       - name: Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
 
       - name: Test (includes the tick-exact golden-trace corpus)
-        run: cargo test --workspace
+        run: cargo test --locked --workspace
 
       - name: Build CLI (release)
-        run: cargo build -p sim-cli --release
+        run: cargo build --locked -p sim-cli --release
 
       - name: Bench smoke (short, asserts the engine runs — not a perf gate)
         run: ./target/release/sim bench corpus/boards/clk.json --ticks 200000 --repeat 3
 
   wasm:
     name: wasm (wasm-pack, node)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install stable toolchain (+ wasm32)
-        uses: dtolnay/rust-toolchain@master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
-          toolchain: stable
+          toolchain: "1.100.1"
           targets: wasm32-unknown-unknown
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: 22.24.0
 
       - name: Install wasm-pack
-        uses: jetli/wasm-pack-action@v0.4.0
+        uses: jetli/wasm-pack-action@0d096b08b4e5a7de8c28de67e11e945404e9eefa # v0.4.0
         with:
-          version: latest
+          # Pinned: when the action's `latest` lookup is rate-limited, it installs v0.9.1.
+          version: v0.15.0
 
       # Drive the golden corpus through the WASM binding and diff against the committed goldens.
       - name: Cross-engine equivalence (corpus → wasm)
@@ -96,7 +97,7 @@ jobs:
 
       # The generated binding surface feeds the contract typecheck, which reuses it instead
       # of rebuilding the wasm package.
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: contract-wasm-binding
           path: |
@@ -106,21 +107,21 @@ jobs:
 
   node:
     name: node (napi-rs)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install stable toolchain
-        uses: dtolnay/rust-toolchain@master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
-          toolchain: stable
+          toolchain: "1.100.1"
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: 22.24.0
           cache: npm
           cache-dependency-path: crates/sim-node/package-lock.json
 
@@ -134,7 +135,7 @@ jobs:
 
       # The generated binding surface feeds the contract typecheck, which reuses it instead
       # of rebuilding the addon.
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: contract-node-binding
           path: |
@@ -150,17 +151,17 @@ jobs:
 
   contract:
     name: contract (node ↔ wasm API parity)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     # Both bindings' `.d.ts` are generated, so the typecheck reuses the surfaces the `node`
     # and `wasm` jobs already built instead of recompiling either binding.
     needs: [node, wasm]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version: 22.24.0
           cache: npm
           cache-dependency-path: crates/sim-node/package-lock.json
 
@@ -170,13 +171,13 @@ jobs:
 
       # napi emits index.d.ts; wasm-pack emits ../sim-wasm/pkg/sim_wasm.d.ts.
       - name: Download the Node binding surface
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: contract-node-binding
           path: crates/sim-node
 
       - name: Download the wasm binding surface
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: contract-wasm-binding
           path: crates/sim-wasm/pkg
@@ -188,21 +189,21 @@ jobs:
 
   msrv:
     name: msrv (1.88)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # Install the exact MSRV floor; the explicit `cargo +1.88.0` below overrides the `stable`
+      # Install the exact MSRV floor; the explicit `cargo +1.88.0` below overrides the version
       # pinned in rust-toolchain.toml (a `+toolchain` arg outranks the toolchain file).
       - name: Install MSRV toolchain
-        uses: dtolnay/rust-toolchain@master
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: "1.88.0"
 
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
       # MSRV 1.88 is the engine's floor. sim-wasm's floor is set by the wasm-bindgen
       # toolchain, not us, so it's covered by the `wasm` job rather than the MSRV gate.
       - name: Check on MSRV
-        run: cargo +1.88.0 check -p sim-core -p sim-cli --all-targets
+        run: cargo +1.88.0 check --locked -p sim-core -p sim-cli --all-targets
