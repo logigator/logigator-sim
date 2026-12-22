@@ -33,6 +33,7 @@ macro_rules! fixtures {
 const FIXTURES: &[(&str, &str, &str)] = fixtures![
     "adders",
     "clk",
+    "cpu",
     "d_ff",
     "datapath",
     "decoder",
@@ -379,7 +380,9 @@ fn delta_snapshot_roundtrip() {
     let vals = unsafe {
         core::slice::from_raw_parts(view.values_ptr as *const u8, view.values_len as usize)
     };
-    assert!(n >= 1, "delta must carry the changed links");
+    let mut sorted = ids.to_vec();
+    sorted.sort_unstable();
+    assert_eq!(sorted, [0, 1], "exactly the links that flipped");
     for (i, &l) in ids.iter().enumerate() {
         let bit = (vals[i >> 3] >> (i & 7)) & 1 == 1;
         assert_eq!(bit, sim.link(l).unwrap(), "delta value for link {l}");

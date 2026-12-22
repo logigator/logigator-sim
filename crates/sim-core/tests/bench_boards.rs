@@ -25,6 +25,7 @@ const BOARDS: &[(&str, u64)] = &[
     ("negated", 64),
     // cpu's pulse clock fires every 17 ticks and the board is quiet in between; the window after
     // 16 ticks holds the second pulse.
+    ("cpu", 16),
     ("large_cpu", 16),
 ];
 

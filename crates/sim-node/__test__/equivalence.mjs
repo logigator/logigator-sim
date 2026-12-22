@@ -135,9 +135,8 @@ test("the constructor leaves validation to the engine, without narrowing ids", (
   assert.throws(() => new Simulation(not({ period: 1 })), /component 0 \(Not\): period is not a parameter of this type/);
 });
 
-// A ROM's data reads the same as a Uint8Array or a plain byte array, and what the core types cannot
-// hold (an unknown mode, a byte past 255) is refused at the boundary. The WASM suite asserts the
-// same.
+// A ROM's data reads the same as a Uint8Array or a plain byte array, and a parameter of another type
+// is refused.
 test("per-type parameters marshal across napi", () => {
   // 1 address bit, 2-bit words: word 0 = 0b10, word 1 = 0b11.
   const rom = (data) => ({

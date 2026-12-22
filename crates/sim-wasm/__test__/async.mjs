@@ -56,44 +56,60 @@ test("getStatus reports running from the runAsync() call until its promise settl
 
 test("a heavy board still yields every few milliseconds", async () => {
   // On this board a window of ~1000 ticks between clock reads takes hundreds of milliseconds, far
-  // past the 5 ms batch.
+  // past the 5 ms batch. The median gap, since a stalled machine stretches single ones.
   const sim = new Simulation(rings(12000));
   try {
-    let maxGap = 0;
+    const gaps = [];
     await whileRunning(sim, async () => {
       let last = performance.now();
       const until = last + 500;
       while (performance.now() < until) {
         await new Promise((r) => setTimeout(r, 0));
         const now = performance.now();
-        maxGap = Math.max(maxGap, now - last);
+        gaps.push(now - last);
         last = now;
       }
     });
     assert.ok(sim.getStatus().tick > 0, "the run made progress");
-    assert.ok(maxGap < 60, `longest gap between event-loop turns: ${maxGap.toFixed(1)} ms`);
+    const median = gaps.sort((a, b) => a - b)[gaps.length >> 1];
+    assert.ok(median < 60, `median gap between event-loop turns: ${median.toFixed(1)} ms`);
   } finally {
     sim.free();
   }
 });
 
-test("on a slow board, batch boundaries reach every phase of short periods", async () => {
-  // A few ticks per batch: batches of one constant length would show a signal whose period
-  // divides it in the same phase at every boundary, where the host reads state.
-  const sim = new Simulation(rings(60000));
+// A simulation whose every tick takes at least `ms`, whatever the machine and build profile.
+function withSlowTicks(ms) {
+  for (let n = 15000; ; n *= 2) {
+    const sim = new Simulation(rings(n));
+    let fastest = Infinity;
+    for (let i = 0; i < 5; i++) {
+      const t = performance.now();
+      sim.tick();
+      fastest = Math.min(fastest, performance.now() - t);
+    }
+    if (fastest >= ms) return sim;
+    sim.free();
+  }
+}
+
+test("batch lengths vary on a slow board", async () => {
+  // Batches of one constant length would show a signal whose period divides it in the same phase
+  // at every boundary. A tick here outlasts the 5 ms batch, so a batch is one tick plus the extra
+  // one that about every other batch gets. A boundary missed on a busy machine only makes a step
+  // look longer.
+  const sim = withSlowTicks(10);
   try {
     const ticks = new Set();
     await whileRunning(sim, async () => {
-      const until = performance.now() + 500;
-      while (performance.now() < until) {
+      while (ticks.size < 21) {
         await new Promise((r) => setImmediate(r));
         ticks.add(sim.getStatus().tick);
       }
     });
-    for (let p = 2; p <= 6; p++) {
-      const phases = new Set([...ticks].map((t) => t % p));
-      assert.equal(phases.size, p, `phases of period ${p} seen over ${ticks.size} boundaries`);
-    }
+    const steps = [...ticks].map((t, i, all) => t - all[i - 1]).slice(1);
+    const long = steps.filter((s) => s > 1).length;
+    assert.ok(long >= 5, `ticks between boundaries: ${steps}`);
   } finally {
     sim.free();
   }

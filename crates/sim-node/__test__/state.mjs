@@ -6,6 +6,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import { Simulation } from "../index.js";
 
@@ -149,6 +150,7 @@ test("readRecords during runAsync returns records and count from one boundary", 
     let since = 0;
     let lost = 0;
     for (let i = 0; i < 20; i++) {
+      if (i % 5 === 4) await sleep(20); // many batches: the recorder wraps before the next read
       const r = await sim.readRecords(1, since);
       assert.ok(r.first >= since && r.first >= r.count - CAPACITY, `first ${r.first} of ${r.count}`);
       assert.equal(r.first + r.values.length, r.count, "everything up to the count");
@@ -158,7 +160,7 @@ test("readRecords during runAsync returns records and count from one boundary", 
     }
     sim.stateVersions(Uint32Array.of(1), version);
     assert.ok(version[0] > 0, "the version moves during the run");
-    assert.ok(lost > 0, "a batch is long enough to overwrite records between reads");
+    assert.ok(lost > 0, "some records were overwritten between reads");
     sim.stop();
     await run;
     const r = await sim.readRecords(1, 0, 0);

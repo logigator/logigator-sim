@@ -197,6 +197,28 @@ mod tests {
         }
     }
 
+    /// One input decides the gate from any position. Random inputs settle a wide AND or OR within its
+    /// first chunk, so only this reaches the later ones.
+    #[test]
+    fn one_input_decides_from_any_position() {
+        for &n in &[1u32, 2, 63, 64, 65, 128, 129, 200] {
+            let inputs: Vec<u32> = (0..n).collect();
+            for odd in 0..n {
+                let (one_low, one_high) = (BitSet::new(n), BitSet::new(n));
+                for i in 0..n {
+                    one_low.set(i, i != odd);
+                    one_high.set(i, i == odd);
+                }
+                assert!(!and_inputs(&inputs, &one_low), "AND n={n}, input {odd} low");
+                assert!(or_inputs(&inputs, &one_high), "OR n={n}, input {odd} high");
+                assert!(
+                    xor_inputs(&inputs, &one_high),
+                    "XOR n={n}, input {odd} high"
+                );
+            }
+        }
+    }
+
     #[test]
     fn empty_inputs_are_vacuous() {
         let ls = BitSet::new(1);

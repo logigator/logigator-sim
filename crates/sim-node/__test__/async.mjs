@@ -32,23 +32,25 @@ function rings(n) {
   };
 }
 
-test("on a heavy board, a timed run() ends near its bound and an in-run snapshot is prompt", async () => {
-  // On this board a few thousand ticks take a second or more, so a run that read the clock or
-  // drained commands only every few thousand ticks would overrun both by far.
+test("on a heavy board, a timed run() and an in-run snapshot come within a few hundred ticks", async () => {
+  // A run that read the clock or drained commands only every few thousand ticks would hold either
+  // up for a second or more here. Counted in ticks, since a stalled machine stretches the time.
   const sim = new Simulation(rings(12000));
   try {
-    let t = performance.now();
     sim.run({ ms: 5 });
-    const runMs = performance.now() - t;
-    assert.ok(runMs < 60, `run({ ms: 5 }) took ${runMs.toFixed(1)} ms`);
+    const ran = sim.getStatus().tick;
+    assert.ok(ran < 500, `run({ ms: 5 }) ran ${ran} ticks`);
 
     const run = sim.runAsync({});
     try {
-      await sleep(50);
-      t = performance.now();
-      await sim.snapshot(false, 0);
-      const snapMs = performance.now() - t;
-      assert.ok(snapMs < 60, `snapshot during the run took ${snapMs.toFixed(1)} ms`);
+      const gaps = [];
+      let last = (await sim.snapshot(false, 0)).tick;
+      for (let i = 0; i < 5; i++) {
+        const { tick } = await sim.snapshot(false, 0);
+        gaps.push(tick - last);
+        last = tick;
+      }
+      assert.ok(Math.min(...gaps) < 500, `ticks between snapshots: ${gaps}`);
     } finally {
       sim.stop();
       await run;
@@ -58,24 +60,39 @@ test("on a heavy board, a timed run() ends near its bound and an in-run snapshot
   }
 });
 
-test("on a slow board, batch boundaries reach every phase of short periods", async () => {
-  // A few ticks per batch: batches of one constant length would show a signal whose period
-  // divides it in the same phase in every snapshot, which is served at a batch boundary.
-  const sim = new Simulation(rings(30000));
+// A simulation whose every tick takes at least `ms`, whatever the machine and build profile.
+function withSlowTicks(ms) {
+  for (let n = 15000; ; n *= 2) {
+    const sim = new Simulation(rings(n));
+    let fastest = Infinity;
+    for (let i = 0; i < 5; i++) {
+      const t = performance.now();
+      sim.tick();
+      fastest = Math.min(fastest, performance.now() - t);
+    }
+    if (fastest >= ms) return sim;
+    sim.destroy();
+  }
+}
+
+test("batch lengths vary on a slow board", async () => {
+  // Batches of one constant length would show a signal whose period divides it in the same phase
+  // at every boundary. A tick here outlasts the 1 ms batch, so a batch is one tick plus the extra
+  // one that about every other batch gets. A boundary missed on a busy machine only makes a step
+  // look longer.
+  const sim = withSlowTicks(2);
   try {
-    const run = sim.runAsync({});
     const ticks = new Set();
+    const run = sim.runAsync({});
     try {
-      const until = performance.now() + 500;
-      while (performance.now() < until) ticks.add((await sim.snapshot(false, 0)).tick);
+      while (ticks.size < 21) ticks.add((await sim.snapshot(true, 0)).tick);
     } finally {
       sim.stop();
       await run;
     }
-    for (let p = 2; p <= 6; p++) {
-      const phases = new Set([...ticks].map((t) => t % p));
-      assert.equal(phases.size, p, `phases of period ${p} seen over ${ticks.size} boundaries`);
-    }
+    const steps = [...ticks].map((t, i, all) => t - all[i - 1]).slice(1);
+    const long = steps.filter((s) => s > 1).length;
+    assert.ok(long >= 5, `ticks between boundaries: ${steps}`);
   } finally {
     sim.destroy();
   }
@@ -166,15 +183,35 @@ test("a refused second runAsync still leaves running false once the first ends",
   }
 });
 
-test("snapshot resolves coherently during an unbounded run", async () => {
-  const sim = new Simulation(BOARD);
+test("a snapshot during an unbounded run has the links of its tick", async () => {
+  // A NOT reading its own output: link 0 flips every tick, so its value follows from the tick.
+  const board = { components: [{ type: 1, inputs: [0], outputs: [0] }] };
+  const byParity = [];
+  const stepped = new Simulation(board);
+  try {
+    for (let i = 0; i < 2; i++) {
+      stepped.tick();
+      byParity[stepped.getStatus().tick % 2] = stepped.link(0);
+    }
+  } finally {
+    stepped.destroy();
+  }
+  assert.notEqual(byParity[0], byParity[1]);
+
+  const sim = new Simulation(board);
   try {
     const run = sim.runAsync({});
-    const snap = await sim.snapshot(false, 0.5); // served at a tick boundary
-    assert.equal(snap.isDelta, false);
-    assert.equal(snap.links.length, Math.ceil(sim.getStatus().linkCount / 8));
-    sim.stop();
-    await run;
+    try {
+      for (let i = 0; i < 50; i++) {
+        const snap = await sim.snapshot(false, 0);
+        assert.equal(snap.isDelta, false);
+        assert.equal(snap.links.length, 1);
+        assert.equal((snap.links[0] & 1) === 1, byParity[snap.tick % 2], `tick ${snap.tick}`);
+      }
+    } finally {
+      sim.stop();
+      await run;
+    }
   } finally {
     sim.destroy();
   }
@@ -197,12 +234,11 @@ test("Full then Delta: a small post-baseline change is a coherent delta", async 
     assert.equal(d.isDelta, true, "a small post-baseline change set is a Delta");
     const ids = d.ids;
     assert.ok(ids instanceof Uint32Array);
-    assert.ok(ids.length >= 1, "delta carries the changed links");
+    assert.deepEqual([...ids].sort(), [0, 1], "exactly the links that flipped");
     for (let i = 0; i < ids.length; i++) {
       const bit = ((d.values[i >> 3] >> (i & 7)) & 1) === 1;
       assert.equal(bit, sim.link(ids[i]), `delta value for link ${ids[i]}`);
     }
-    assert.ok([...ids].includes(0) && [...ids].includes(1), "links 0 and 1 flipped");
   } finally {
     sim.destroy();
   }

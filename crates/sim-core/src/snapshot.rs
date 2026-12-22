@@ -199,26 +199,24 @@ mod tests {
         }
         sim.snapshot(delta_cfg()); // baseline
 
-        // A 0→1 then 1→0 within the window: link 0 ends where it started, so it must NOT appear.
+        // A 0→1 then 1→0 within the window: links 0 and 1 flip twice each and end where they began.
         sim.set_input(0, &[true]).unwrap();
         sim.tick();
         sim.tick();
+        assert!(sim.link(0) && !sim.link(1), "both links flipped");
         sim.set_input(0, &[false]).unwrap();
         for _ in 0..3 {
             sim.tick();
         }
-        let d = sim.snapshot(delta_cfg());
-        // Whatever ids report, none may be listed twice.
-        let ids = sim.snapshot_ids();
-        let mut sorted = ids.to_vec();
-        sorted.sort_unstable();
-        sorted.dedup();
-        assert_eq!(
-            sorted.len(),
-            ids.len(),
-            "no link id appears twice in a delta"
-        );
-        assert!(d.is_delta);
+        assert!(sim.snapshot(delta_cfg()).is_delta);
+        let mut changed: Vec<(u32, bool)> = sim
+            .snapshot_ids()
+            .iter()
+            .enumerate()
+            .map(|(i, &l)| (l, (sim.snapshot_values()[i >> 3] >> (i & 7)) & 1 == 1))
+            .collect();
+        changed.sort_unstable();
+        assert_eq!(changed, [(0, false), (1, true)]);
     }
 
     /// Exceeding the threshold falls a delta request back to a Full (bounds the worst case).
@@ -259,7 +257,14 @@ mod tests {
         };
         assert!(!sim.snapshot(cfg).is_delta);
         sim.set_input(0, &[true]).unwrap();
-        sim.tick();
+        for _ in 0..3 {
+            sim.tick();
+        }
         assert!(!sim.snapshot(cfg).is_delta);
+        assert!(sim.snapshot(delta_cfg()).is_delta);
+        assert!(
+            sim.snapshot_ids().is_empty(),
+            "the Full already carried the flips"
+        );
     }
 }
