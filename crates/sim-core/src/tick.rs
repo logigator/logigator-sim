@@ -153,8 +153,7 @@ impl Simulation {
     /// length of `driver_count` and of every link bitset.
     pub(crate) fn read_phase(&mut self) {
         let cur = &mut *self.cur;
-        for i in 0..cur.links.len() {
-            let l = cur.links[i];
+        for &l in &cur.links {
             // SAFETY: `l < link_count` (see above).
             let drivers = unsafe { self.driver_count.get_unchecked(l as usize) }.load(Relaxed);
             if self.board.invalid_watch.get(l) {
