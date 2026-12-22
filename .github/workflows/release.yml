@@ -39,11 +39,9 @@ jobs:
         with:
           version: latest
 
-      # Same recipe as the justfile's `build-wasm`: single-threaded, SIMD128, web target.
-      - name: Build the release wasm package (SIMD128)
-        run: |
-          RUSTFLAGS="-C target-feature=+simd128" \
-            wasm-pack build crates/sim-wasm --release --target web --scope logigator
+      # Same recipe as the justfile's `build-wasm`: single-threaded, web target.
+      - name: Build the release wasm package
+        run: wasm-pack build crates/sim-wasm --release --target web --scope logigator
 
       - uses: actions/upload-artifact@v7
         with:

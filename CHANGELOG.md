@@ -7,6 +7,11 @@ the API, the board format, or per-tick behavior; every such change is listed und
 
 ## [Unreleased]
 
+### Changed
+
+- The WASM build no longer requires SIMD support, so it also loads in engines without it.
+  Throughput is unchanged.
+
 ## [0.7.0] - 2026-10-20
 
 ### Breaking

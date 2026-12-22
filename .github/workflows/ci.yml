@@ -88,10 +88,8 @@ jobs:
       - name: Cross-engine equivalence (corpus → wasm)
         run: wasm-pack test --node crates/sim-wasm
 
-      - name: Build the release wasm package (SIMD128)
-        run: |
-          RUSTFLAGS="-C target-feature=+simd128" \
-            wasm-pack build crates/sim-wasm --release --target web --scope logigator
+      - name: Build the release wasm package
+        run: wasm-pack build crates/sim-wasm --release --target web --scope logigator
 
       - name: Async surface (runAsync on the built package)
         run: node --test crates/sim-wasm/__test__/*.mjs

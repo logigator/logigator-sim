@@ -57,7 +57,7 @@ calling it real: a single pair on a noisy board can read ±5% either way.
 - **Node addon** (`just build-node-release` — the release profile with unwinding, so panics surface
   as JS errors): `bench-node.mjs` times one `runAsync` on a dedicated worker thread. `--threads`
   defaults to 1 (like-for-like with the CLI single-thread numbers).
-- **WASM blocking `run()`** (`just build-wasm` — SIMD128, web target → `crates/sim-wasm/pkg`):
+- **WASM blocking `run()`** (`just build-wasm` — web target → `crates/sim-wasm/pkg`):
   `bench-wasm.mjs` times the blocking `run()`, which reads the clock every tick, so idle-board
   numbers are structurally lower than the CLI. Node-hosted wasm is a stand-in for the browser (same
   V8 JIT family); re-measure in a real browser if a decision hinges on it.
